@@ -1,0 +1,220 @@
+{% extends "base.html" %}
+
+{% block title %}Scrape Data - Viral Content Analyzer{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+    <h1 class="h2"><i class="bi bi-download text-primary me-2"></i>Scrape Creator Data</h1>
+</div>
+
+<div class="row">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-body">
+                <h5 class="card-title"><i class="bi bi-plus-circle text-primary me-2"></i>Add New Creator</h5>
+                <p class="text-muted">
+                    Enter an Instagram creator's URL to scrape their content and add to your viral intelligence database.
+                </p>
+                
+                <form id="scrapeForm" onsubmit="submitScrape(event)">
+                    <div class="mb-3">
+                        <label for="instagram_url" class="form-label">Instagram URL or Username</label>
+                        <input type="text" class="form-control" id="instagram_url" name="username" 
+                               placeholder="https://www.instagram.com/ahmedd/ or just 'ahmedd'" required>
+                        <div class="form-text">You can paste the full URL or just the username</div>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6">
+                            <label for="max_posts" class="form-label">Number of Posts</label>
+                            <input type="range" class="form-range" id="max_posts" name="max_posts" 
+                                   min="5" max="50" value="10" oninput="updatePostsDisplay()">
+                            <div class="d-flex justify-content-between">
+                                <small class="text-muted">5</small>
+                                <small class="text-muted">50</small>
+                            </div>
+                            <div class="text-center">
+                                <span id="posts_display" class="badge bg-primary">10 posts</span>
+                            </div>
+                        </div>
+                        
+                        <div class="col-md-6">
+                            <label for="niche" class="form-label">Creator Niche</label>
+                            <select class="form-select" id="niche" name="niche">
+                                <option value="AI tools">AI Tools</option>
+                                <option value="productivity">Productivity</option>
+                                <option value="personal branding">Personal Branding</option>
+                                <option value="tech">Tech</option>
+                                <option value="business">Business</option>
+                                <option value="marketing">Marketing</option>
+                                <option value="unknown">Other/Unknown</option>
+                            </select>
+                        </div>
+                    </div>
+                    
+                    <div class="mt-4">
+                        <button type="submit" class="btn btn-primary" id="scrapeBtn">
+                            <i class="bi bi-download me-2"></i>Start Scraping
+                        </button>
+                        <button type="button" class="btn btn-outline-secondary ms-2" onclick="clearForm()">
+                            <i class="bi bi-x-circle me-2"></i>Clear
+                        </button>
+                    </div>
+                </form>
+                
+                <!-- Progress Area -->
+                <div id="progressArea" class="mt-4" style="display: none;">
+                    <div class="alert alert-info">
+                        <div class="d-flex align-items-center">
+                            <div class="spinner-border spinner-border-sm me-3" role="status">
+                                <span class="visually-hidden">Loading...</span>
+                            </div>
+                            <div>
+                                <strong>Scraping in progress...</strong><br>
+                                <small id="progressMessage">Initializing scraper...</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Results Area -->
+                <div id="resultsArea" class="mt-4" style="display: none;">
+                    <div class="alert alert-success">
+                        <h6 class="alert-heading"><i class="bi bi-check-circle me-2"></i>Scraping Complete!</h6>
+                        <p id="resultsMessage" class="mb-0"></p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-body">
+                <h5 class="card-title"><i class="bi bi-info-circle text-primary me-2"></i>How It Works</h5>
+                <ol class="list-group list-group-numbered list-group-flush">
+                    <li class="list-group-item border-0 px-0">
+                        <strong>Enter Creator URL</strong><br>
+                        <small class="text-muted">Paste Instagram URL or username</small>
+                    </li>
+                    <li class="list-group-item border-0 px-0">
+                        <strong>Set Parameters</strong><br>
+                        <small class="text-muted">Choose posts count and niche</small>
+                    </li>
+                    <li class="list-group-item border-0 px-0">
+                        <strong>Scrape Content</strong><br>
+                        <small class="text-muted">System extracts viral metrics</small>
+                    </li>
+                    <li class="list-group-item border-0 px-0">
+                        <strong>Store in Database</strong><br>
+                        <small class="text-muted">Data saved for analysis</small>
+                    </li>
+                </ol>
+            </div>
+        </div>
+        
+        <div class="card mt-3">
+            <div class="card-body">
+                <h5 class="card-title"><i class="bi bi-lightbulb text-warning me-2"></i>Pro Tips</h5>
+                <ul class="list-unstyled">
+                    <li class="mb-2">
+                        <i class="bi bi-check-circle text-success me-2"></i>
+                        Target creators with 10K+ followers
+                    </li>
+                    <li class="mb-2">
+                        <i class="bi bi-check-circle text-success me-2"></i>
+                        Focus on consistently viral accounts
+                    </li>
+                    <li class="mb-2">
+                        <i class="bi bi-check-circle text-success me-2"></i>
+                        Choose your niche accurately
+                    </li>
+                    <li class="mb-2">
+                        <i class="bi bi-check-circle text-success me-2"></i>
+                        Start with 10-20 posts per creator
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function updatePostsDisplay() {
+    const posts = document.getElementById('max_posts').value;
+    document.getElementById('posts_display').textContent = posts + ' posts';
+}
+
+function clearForm() {
+    document.getElementById('scrapeForm').reset();
+    document.getElementById('posts_display').textContent = '10 posts';
+    document.getElementById('progressArea').style.display = 'none';
+    document.getElementById('resultsArea').style.display = 'none';
+}
+
+function submitScrape(event) {
+    event.preventDefault();
+    
+    const form = event.target;
+    const formData = new FormData(form);
+    
+    const data = {
+        username: formData.get('username'),
+        max_posts: formData.get('max_posts'),
+        niche: formData.get('niche')
+    };
+    
+    // Show progress
+    document.getElementById('progressArea').style.display = 'block';
+    document.getElementById('resultsArea').style.display = 'none';
+    document.getElementById('scrapeBtn').disabled = true;
+    
+    // Update progress messages
+    setTimeout(() => {
+        document.getElementById('progressMessage').textContent = 'Connecting to Instagram...';
+    }, 1000);
+    
+    setTimeout(() => {
+        document.getElementById('progressMessage').textContent = 'Extracting post data...';
+    }, 3000);
+    
+    setTimeout(() => {
+        document.getElementById('progressMessage').textContent = 'Analyzing engagement metrics...';
+    }, 6000);
+    
+    // Submit to API
+    fetch('/api/scrape', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(data)
+    })
+    .then(response => response.json())
+    .then(data => {
+        document.getElementById('progressArea').style.display = 'none';
+        document.getElementById('scrapeBtn').disabled = false;
+        
+        if (data.success) {
+            document.getElementById('resultsArea').style.display = 'block';
+            document.getElementById('resultsMessage').textContent = data.message;
+            showToast(data.message, 'success');
+            
+            // Clear form
+            setTimeout(() => {
+                clearForm();
+            }, 3000);
+        } else {
+            showToast(data.error || 'Scraping failed', 'danger');
+        }
+    })
+    .catch(error => {
+        document.getElementById('progressArea').style.display = 'none';
+        document.getElementById('scrapeBtn').disabled = false;
+        handleApiError(error);
+    });
+}
+</script>
+{% endblock %}

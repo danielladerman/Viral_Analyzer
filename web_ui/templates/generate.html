@@ -1,0 +1,322 @@
+{% extends "base.html" %}
+
+{% block title %}Generate Scripts - Viral Content Analyzer{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+    <h1 class="h2"><i class="bi bi-magic text-primary me-2"></i>Generate Viral Scripts</h1>
+</div>
+
+<div class="row">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-body">
+                <h5 class="card-title"><i class="bi bi-lightbulb text-primary me-2"></i>AI Script Generator</h5>
+                <p class="text-muted">
+                    Generate viral scripts using proven patterns from your content intelligence database.
+                </p>
+                
+                <form id="generateForm" onsubmit="submitGenerate(event)">
+                    <div class="mb-3">
+                        <label for="user_idea" class="form-label">Your Content Idea</label>
+                        <textarea class="form-control" id="user_idea" name="user_idea" rows="3" 
+                                  placeholder="Example: How to use AI to automate email responses and save 2 hours daily" required></textarea>
+                        <div class="form-text">Describe your content idea, topic, or message</div>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6">
+                            <label for="target_niche" class="form-label">Target Niche</label>
+                            <select class="form-select" id="target_niche" name="target_niche">
+                                <option value="">Auto-detect from database</option>
+                                <option value="AI tools">AI Tools</option>
+                                <option value="productivity">Productivity</option>
+                                <option value="personal branding">Personal Branding</option>
+                                <option value="tech">Tech</option>
+                                <option value="business">Business</option>
+                                <option value="marketing">Marketing</option>
+                            </select>
+                        </div>
+                        
+                        <div class="col-md-6">
+                            <label for="style_preference" class="form-label">Style Preference</label>
+                            <select class="form-select" id="style_preference" name="style_preference">
+                                <option value="">Universal appeal</option>
+                                <option value="ahmedd_style">@ahmedd Style (Direct CTAs)</option>
+                                <option value="educational">Educational approach</option>
+                                <option value="shock_value">High shock value</option>
+                                <option value="storytelling">Story-driven</option>
+                            </select>
+                        </div>
+                    </div>
+                    
+                    <div class="mt-4">
+                        <button type="submit" class="btn btn-primary" id="generateBtn">
+                            <i class="bi bi-magic me-2"></i>Generate Viral Script
+                        </button>
+                        <button type="button" class="btn btn-outline-secondary ms-2" onclick="clearGenerateForm()">
+                            <i class="bi bi-x-circle me-2"></i>Clear
+                        </button>
+                    </div>
+                </form>
+                
+                <!-- Progress Area -->
+                <div id="generateProgressArea" class="mt-4" style="display: none;">
+                    <div class="alert alert-info">
+                        <div class="d-flex align-items-center">
+                            <div class="spinner-border spinner-border-sm me-3" role="status">
+                                <span class="visually-hidden">Loading...</span>
+                            </div>
+                            <div>
+                                <strong>Generating viral script...</strong><br>
+                                <small id="generateProgressMessage">Analyzing database patterns...</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Results Area -->
+                <div id="generateResultsArea" class="mt-4" style="display: none;">
+                    <div class="alert alert-success">
+                        <h6 class="alert-heading"><i class="bi bi-check-circle me-2"></i>Script Generated!</h6>
+                        <div class="row">
+                            <div class="col-md-4">
+                                <strong>Confidence Score:</strong><br>
+                                <span id="confidenceScore" class="badge bg-success fs-6"></span>
+                            </div>
+                            <div class="col-md-4">
+                                <strong>Est. Performance:</strong><br>
+                                <span id="estimatedPerformance" class="badge bg-info fs-6"></span>
+                            </div>
+                            <div class="col-md-4">
+                                <strong>Hook Type:</strong><br>
+                                <span id="hookType" class="badge bg-primary fs-6"></span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="card">
+                        <div class="card-header">
+                            <h6 class="mb-0"><i class="bi bi-file-text me-2"></i>Generated Script</h6>
+                        </div>
+                        <div class="card-body">
+                            <div class="mb-3">
+                                <label class="form-label"><strong>Hook:</strong></label>
+                                <div id="generatedHook" class="border rounded p-3 bg-light"></div>
+                            </div>
+                            
+                            <div class="mb-3">
+                                <label class="form-label"><strong>Full Script:</strong></label>
+                                <div id="generatedScript" class="border rounded p-3 bg-light" style="white-space: pre-wrap;"></div>
+                            </div>
+                            
+                            <div class="mb-3">
+                                <label class="form-label"><strong>Psychological Triggers Used:</strong></label>
+                                <div id="triggersUsed" class="mb-2"></div>
+                            </div>
+                            
+                            <div class="d-grid gap-2 d-md-flex justify-content-md-end">
+                                <button type="button" class="btn btn-outline-primary" onclick="copyScript()">
+                                    <i class="bi bi-clipboard me-2"></i>Copy Script
+                                </button>
+                                <button type="button" class="btn btn-outline-secondary" onclick="downloadScript()">
+                                    <i class="bi bi-download me-2"></i>Download
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-body">
+                <h5 class="card-title"><i class="bi bi-graph-up text-primary me-2"></i>Recent Generations</h5>
+                {% if history %}
+                    <div class="list-group list-group-flush">
+                        {% for gen in history %}
+                        <div class="list-group-item px-0">
+                            <div class="d-flex w-100 justify-content-between">
+                                <small class="text-muted">{{ gen.target_niche or 'General' }}</small>
+                                <small class="badge bg-primary">{{ "%.2f"|format(gen.confidence_score or 0) }}</small>
+                            </div>
+                            <p class="mb-1">{{ gen.user_prompt }}</p>
+                            <small class="text-muted">{{ gen.hook_preview or 'No preview' }}</small>
+                        </div>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <p class="text-muted">No previous generations yet.</p>
+                {% endif %}
+            </div>
+        </div>
+        
+        <div class="card mt-3">
+            <div class="card-body">
+                <h5 class="card-title"><i class="bi bi-info-circle text-primary me-2"></i>Generation Tips</h5>
+                <ul class="list-unstyled">
+                    <li class="mb-2">
+                        <i class="bi bi-check-circle text-success me-2"></i>
+                        Be specific about your value proposition
+                    </li>
+                    <li class="mb-2">
+                        <i class="bi bi-check-circle text-success me-2"></i>
+                        Include the target audience benefit
+                    </li>
+                    <li class="mb-2">
+                        <i class="bi bi-check-circle text-success me-2"></i>
+                        Choose niche for better targeting
+                    </li>
+                    <li class="mb-2">
+                        <i class="bi bi-check-circle text-success me-2"></i>
+                        Higher confidence = better performance
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let currentGeneration = null;
+
+function clearGenerateForm() {
+    document.getElementById('generateForm').reset();
+    document.getElementById('generateProgressArea').style.display = 'none';
+    document.getElementById('generateResultsArea').style.display = 'none';
+}
+
+function submitGenerate(event) {
+    event.preventDefault();
+    
+    const form = event.target;
+    const formData = new FormData(form);
+    
+    const data = {
+        user_idea: formData.get('user_idea'),
+        target_niche: formData.get('target_niche'),
+        style_preference: formData.get('style_preference')
+    };
+    
+    // Show progress
+    document.getElementById('generateProgressArea').style.display = 'block';
+    document.getElementById('generateResultsArea').style.display = 'none';
+    document.getElementById('generateBtn').disabled = true;
+    
+    // Update progress messages
+    setTimeout(() => {
+        document.getElementById('generateProgressMessage').textContent = 'Applying viral patterns...';
+    }, 2000);
+    
+    setTimeout(() => {
+        document.getElementById('generateProgressMessage').textContent = 'Optimizing for engagement...';
+    }, 4000);
+    
+    // Submit to API
+    fetch('/api/generate', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(data)
+    })
+    .then(response => response.json())
+    .then(data => {
+        document.getElementById('generateProgressArea').style.display = 'none';
+        document.getElementById('generateBtn').disabled = false;
+        
+        if (data.success) {
+            currentGeneration = data.result;
+            displayGenerationResults(data.result);
+            showToast('Viral script generated successfully!', 'success');
+        } else {
+            showToast(data.error || 'Generation failed', 'danger');
+        }
+    })
+    .catch(error => {
+        document.getElementById('generateProgressArea').style.display = 'none';
+        document.getElementById('generateBtn').disabled = false;
+        handleApiError(error);
+    });
+}
+
+function displayGenerationResults(result) {
+    // Show results area
+    document.getElementById('generateResultsArea').style.display = 'block';
+    
+    // Update metrics
+    document.getElementById('confidenceScore').textContent = (result.confidence_score || 0).toFixed(2);
+    document.getElementById('estimatedPerformance').textContent = ((result.estimated_performance || 0) * 100).toFixed(1) + '%';
+    document.getElementById('hookType').textContent = result.hook_type || 'Unknown';
+    
+    // Update content
+    document.getElementById('generatedHook').textContent = result.hook || 'No hook generated';
+    document.getElementById('generatedScript').textContent = result.full_script || 'No script generated';
+    
+    // Update triggers
+    const triggersContainer = document.getElementById('triggersUsed');
+    const triggers = result.psychological_triggers_used || [];
+    triggersContainer.innerHTML = triggers.map(trigger => 
+        `<span class="badge bg-secondary me-1">${trigger}</span>`
+    ).join('');
+    
+    // Scroll to results
+    document.getElementById('generateResultsArea').scrollIntoView({ behavior: 'smooth' });
+}
+
+function copyScript() {
+    if (!currentGeneration || !currentGeneration.full_script) {
+        showToast('No script to copy', 'warning');
+        return;
+    }
+    
+    navigator.clipboard.writeText(currentGeneration.full_script).then(() => {
+        showToast('Script copied to clipboard!', 'success');
+    }).catch(() => {
+        showToast('Failed to copy script', 'danger');
+    });
+}
+
+function downloadScript() {
+    if (!currentGeneration) {
+        showToast('No script to download', 'warning');
+        return;
+    }
+    
+    const content = `VIRAL SCRIPT GENERATION
+${'='.repeat(50)}
+
+IDEA: ${currentGeneration.user_idea}
+CONFIDENCE: ${(currentGeneration.confidence_score || 0).toFixed(2)}
+ESTIMATED PERFORMANCE: ${((currentGeneration.estimated_performance || 0) * 100).toFixed(1)}%
+HOOK TYPE: ${currentGeneration.hook_type || 'Unknown'}
+
+HOOK:
+${currentGeneration.hook || 'No hook generated'}
+
+FULL SCRIPT:
+${currentGeneration.full_script || 'No script generated'}
+
+PSYCHOLOGICAL TRIGGERS:
+${(currentGeneration.psychological_triggers_used || []).join(', ')}
+
+Generated by Viral Content Analyzer
+${currentGeneration.generated_at || new Date().toISOString()}
+`;
+    
+    const blob = new Blob([content], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `viral_script_${Date.now()}.txt`;
+    a.click();
+    URL.revokeObjectURL(url);
+    
+    showToast('Script downloaded!', 'success');
+}
+</script>
+{% endblock %}

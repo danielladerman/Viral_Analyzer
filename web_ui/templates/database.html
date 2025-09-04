@@ -1,0 +1,300 @@
+{% extends "base.html" %}
+
+{% block title %}Database - Viral Content Analyzer{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+    <h1 class="h2"><i class="bi bi-database text-primary me-2"></i>Database Overview</h1>
+    <div class="btn-toolbar mb-2 mb-md-0">
+        <div class="btn-group me-2">
+            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="refreshDatabase()">
+                <i class="bi bi-arrow-clockwise"></i> Refresh
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Creators Section -->
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="bi bi-people text-primary me-2"></i>Creators in Database</h5>
+            </div>
+            <div class="card-body">
+                {% if creator_stats %}
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>Username</th>
+                                <th>Niche</th>
+                                <th>Posts</th>
+                                <th>Viral Posts</th>
+                                <th>Status</th>
+                                <th>Last Scraped</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for stat in creator_stats %}
+                            <tr>
+                                <td>
+                                    <strong>@{{ stat.creator.username }}</strong>
+                                </td>
+                                <td>
+                                    <span class="badge bg-secondary">{{ stat.creator.niche or 'Unknown' }}</span>
+                                </td>
+                                <td>{{ stat.posts_count }}</td>
+                                <td>
+                                    {% if stat.viral_count > 0 %}
+                                        <span class="badge bg-danger">{{ stat.viral_count }}</span>
+                                    {% else %}
+                                        <span class="text-muted">0</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% set status_class = 'success' if stat.creator.collection_status == 'completed' else 'warning' if stat.creator.collection_status == 'active' else 'secondary' %}
+                                    <span class="badge bg-{{ status_class }}">{{ stat.creator.collection_status }}</span>
+                                </td>
+                                <td>
+                                    {% if stat.creator.last_scraped %}
+                                        <small class="text-muted">{{ stat.creator.last_scraped.strftime('%Y-%m-%d %H:%M') }}</small>
+                                    {% else %}
+                                        <small class="text-muted">Never</small>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if stat.posts_count == 0 %}
+                                        <button class="btn btn-outline-danger btn-sm" onclick="deleteCreator('{{ stat.creator.username }}', {{ stat.creator.id }})" title="Delete empty creator">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    {% else %}
+                                        <span class="text-muted">-</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="text-center py-4">
+                    <i class="bi bi-people text-muted" style="font-size: 3rem;"></i>
+                    <h5 class="text-muted mt-2">No creators in database yet</h5>
+                    <p class="text-muted">Start by adding some creators through the scrape page.</p>
+                    <a href="{{ url_for('scrape_page') }}" class="btn btn-primary">
+                        <i class="bi bi-plus-circle me-2"></i>Add Creator
+                    </a>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+{% if recent_posts %}
+<!-- Recent Posts Section -->
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="bi bi-file-text text-primary me-2"></i>Recent Posts</h5>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>Creator</th>
+                                <th>Caption Preview</th>
+                                <th>Type</th>
+                                <th>Engagement</th>
+                                <th>Likes</th>
+                                <th>Comments</th>
+                                <th>Views</th>
+                                <th>Links</th>
+                                <th>Scraped</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for post in recent_posts %}
+                            <tr>
+                                <td>@{{ post.creator.username }}</td>
+                                <td>
+                                    <div style="max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                                        {{ (post.caption or 'No caption')[:80] }}{% if (post.caption or '')|length > 80 %}...{% endif %}
+                                    </div>
+                                </td>
+                                <td>
+                                    <span class="badge bg-info">{{ post.post_type }}</span>
+                                </td>
+                                <td>
+                                    {% set engagement_color = 'danger' if post.engagement_rate > 0.15 else 'warning' if post.engagement_rate > 0.05 else 'secondary' %}
+                                    <span class="badge bg-{{ engagement_color }}">{{ "%.1f"|format(post.engagement_rate * 100) }}%</span>
+                                </td>
+                                <td>{{ "{:,}".format(post.likes) }}</td>
+                                <td>{{ "{:,}".format(post.comments) }}</td>
+                                <td>
+                                    {% if post.views > 0 %}
+                                        {{ "{:,}".format(post.views) }}
+                                    {% else %}
+                                        <span class="text-muted">N/A</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <div class="btn-group" role="group">
+                                        {% if post.url %}
+                                        <a href="{{ post.url }}" target="_blank" class="btn btn-outline-primary btn-sm" title="View Instagram Post">
+                                            <i class="bi bi-instagram"></i>
+                                        </a>
+                                        {% endif %}
+                                        {% if post.video_url %}
+                                        <a href="{{ post.video_url }}" target="_blank" class="btn btn-outline-danger btn-sm" title="Direct Video Link">
+                                            <i class="bi bi-play-circle"></i>
+                                        </a>
+                                        {% endif %}
+                                        {% if not post.url and not post.video_url %}
+                                        <span class="text-muted">No links</span>
+                                        {% endif %}
+                                    </div>
+                                </td>
+                                <td>
+                                    <small class="text-muted">{{ post.scraped_at.strftime('%m/%d %H:%M') if post.scraped_at else 'Unknown' }}</small>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+{% if top_patterns %}
+<!-- Viral Patterns Section -->
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="bi bi-graph-up text-primary me-2"></i>Top Viral Patterns</h5>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>Pattern Name</th>
+                                <th>Type</th>
+                                <th>Description</th>
+                                <th>Effectiveness</th>
+                                <th>Confidence</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for pattern in top_patterns %}
+                            <tr>
+                                <td><strong>{{ pattern.pattern_name }}</strong></td>
+                                <td>
+                                    <span class="badge bg-primary">{{ pattern.pattern_type.replace('_', ' ').title() }}</span>
+                                </td>
+                                <td>
+                                    <div style="max-width: 400px;">
+                                        {{ pattern.description }}
+                                    </div>
+                                </td>
+                                <td>
+                                    {% set score_color = 'success' if pattern.effectiveness_score > 0.7 else 'warning' if pattern.effectiveness_score > 0.5 else 'secondary' %}
+                                    <span class="badge bg-{{ score_color }}">{{ "%.0f"|format(pattern.effectiveness_score * 100) }}%</span>
+                                </td>
+                                <td>
+                                    {% set conf_color = 'success' if pattern.confidence_level == 'high' else 'warning' if pattern.confidence_level == 'medium' else 'secondary' %}
+                                    <span class="badge bg-{{ conf_color }}">{{ pattern.confidence_level.title() }}</span>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- Quick Stats Cards -->
+<div class="row">
+    <div class="col-md-3">
+        <div class="card stats-card">
+            <div class="card-body text-center">
+                <i class="bi bi-people-fill fs-1 mb-2"></i>
+                <h4>{{ creator_stats|length }}</h4>
+                <small>Active Creators</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card stats-card">
+            <div class="card-body text-center">
+                <i class="bi bi-file-text-fill fs-1 mb-2"></i>
+                <h4>{{ recent_posts|length if recent_posts else 0 }}</h4>
+                <small>Recent Posts</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card stats-card">
+            <div class="card-body text-center">
+                <i class="bi bi-graph-up fs-1 mb-2"></i>
+                <h4>{{ top_patterns|length if top_patterns else 0 }}</h4>
+                <small>Viral Patterns</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card stats-card">
+            <div class="card-body text-center">
+                <i class="bi bi-lightning-fill fs-1 mb-2"></i>
+                <h4>Active</h4>
+                <small>Database Status</small>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function refreshDatabase() {
+    showToast('Refreshing database...', 'info');
+    location.reload();
+}
+
+function deleteCreator(username, creatorId) {
+    if (confirm(`Are you sure you want to delete @${username}? This action cannot be undone.`)) {
+        fetch(`/api/creator/${creatorId}`, {
+            method: 'DELETE',
+            headers: {
+                'Content-Type': 'application/json',
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                showToast(`Successfully deleted @${username}`, 'success');
+                // Refresh the page to update the list
+                setTimeout(() => location.reload(), 1000);
+            } else {
+                showToast(`Error: ${data.error}`, 'danger');
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            showToast('Failed to delete creator', 'danger');
+        });
+    }
+}
+</script>
+{% endblock %}

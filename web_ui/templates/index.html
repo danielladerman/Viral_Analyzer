@@ -1,0 +1,203 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - Viral Content Analyzer{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+    <h1 class="h2"><i class="bi bi-graph-up-arrow text-primary me-2"></i>Dashboard</h1>
+    <div class="btn-toolbar mb-2 mb-md-0">
+        <div class="btn-group me-2">
+            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="refreshStats()">
+                <i class="bi bi-arrow-clockwise"></i> Refresh
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Stats Cards -->
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="card stats-card">
+            <div class="card-body">
+                <div class="d-flex align-items-center">
+                    <div class="flex-shrink-0">
+                        <i class="bi bi-people-fill fs-1"></i>
+                    </div>
+                    <div class="flex-grow-1 ms-3">
+                        <div class="h4 mb-0">{{ stats.total_creators }}</div>
+                        <div class="small opacity-75">Creators</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card stats-card">
+            <div class="card-body">
+                <div class="d-flex align-items-center">
+                    <div class="flex-shrink-0">
+                        <i class="bi bi-file-text-fill fs-1"></i>
+                    </div>
+                    <div class="flex-grow-1 ms-3">
+                        <div class="h4 mb-0">{{ stats.total_posts }}</div>
+                        <div class="small opacity-75">Total Posts</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card stats-card">
+            <div class="card-body">
+                <div class="d-flex align-items-center">
+                    <div class="flex-shrink-0">
+                        <i class="bi bi-fire fs-1"></i>
+                    </div>
+                    <div class="flex-grow-1 ms-3">
+                        <div class="h4 mb-0">{{ stats.viral_posts }}</div>
+                        <div class="small opacity-75">Viral Posts</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card stats-card">
+            <div class="card-body">
+                <div class="d-flex align-items-center">
+                    <div class="flex-shrink-0">
+                        <i class="bi bi-graph-up fs-1"></i>
+                    </div>
+                    <div class="flex-grow-1 ms-3">
+                        <div class="h4 mb-0">{{ "%.1f"|format(stats.avg_engagement_rate * 100) }}%</div>
+                        <div class="small opacity-75">Avg Engagement</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Welcome Section -->
+<div class="row">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-body">
+                <h5 class="card-title"><i class="bi bi-lightbulb text-primary me-2"></i>Database-Driven Viral Content System</h5>
+                <p class="card-text">
+                    Welcome to the next-generation viral content analyzer! This system has been completely transformed 
+                    to work with a persistent database that accumulates viral content intelligence over time.
+                </p>
+                
+                <div class="alert alert-custom" role="alert">
+                    <h6 class="alert-heading"><i class="bi bi-info-circle me-2"></i>How It Works Now</h6>
+                    <p class="mb-0">
+                        <strong>Phase 1:</strong> Collect data from multiple creators into a curated database<br>
+                        <strong>Phase 2:</strong> Analyze accumulated data to identify cross-creator viral patterns<br>
+                        <strong>Phase 3:</strong> Generate scripts on-demand using proven viral intelligence
+                    </p>
+                </div>
+
+                <div class="d-grid gap-2 d-md-flex justify-content-md-start">
+                    <a href="{{ url_for('scrape_page') }}" class="btn btn-primary me-md-2">
+                        <i class="bi bi-download me-2"></i>Add Creator Data
+                    </a>
+                    <a href="{{ url_for('generate_page') }}" class="btn btn-outline-primary">
+                        <i class="bi bi-magic me-2"></i>Generate Viral Script
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-body">
+                <h5 class="card-title"><i class="bi bi-trophy text-warning me-2"></i>System Highlights</h5>
+                <ul class="list-unstyled">
+                    <li class="mb-2">
+                        <i class="bi bi-check-circle text-success me-2"></i>
+                        Cross-creator pattern analysis
+                    </li>
+                    <li class="mb-2">
+                        <i class="bi bi-check-circle text-success me-2"></i>
+                        AI-powered script generation
+                    </li>
+                    <li class="mb-2">
+                        <i class="bi bi-check-circle text-success me-2"></i>
+                        Persistent viral intelligence
+                    </li>
+                    <li class="mb-2">
+                        <i class="bi bi-check-circle text-success me-2"></i>
+                        Quality control & curation
+                    </li>
+                    <li class="mb-2">
+                        <i class="bi bi-check-circle text-success me-2"></i>
+                        Performance tracking
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% if stats.total_posts > 0 %}
+<!-- Quick Actions -->
+<div class="row mt-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-body">
+                <h5 class="card-title"><i class="bi bi-rocket text-primary me-2"></i>Quick Actions</h5>
+                <div class="row">
+                    <div class="col-md-4">
+                        <div class="d-grid">
+                            <a href="{{ url_for('analyze_page') }}" class="btn btn-outline-primary">
+                                <i class="bi bi-search me-2"></i>Run Analysis
+                            </a>
+                        </div>
+                        <small class="text-muted">Discover new viral patterns from your data</small>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="d-grid">
+                            <a href="{{ url_for('generate_page') }}" class="btn btn-outline-primary">
+                                <i class="bi bi-magic me-2"></i>Generate Script
+                            </a>
+                        </div>
+                        <small class="text-muted">Create viral content using AI insights</small>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="d-grid">
+                            <a href="{{ url_for('database_page') }}" class="btn btn-outline-primary">
+                                <i class="bi bi-database me-2"></i>View Database
+                            </a>
+                        </div>
+                        <small class="text-muted">Explore your content intelligence database</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+function refreshStats() {
+    fetch('/api/stats')
+        .then(response => response.json())
+        .then(data => {
+            if (data.error) {
+                showToast('Failed to refresh stats', 'danger');
+            } else {
+                showToast('Stats refreshed successfully', 'success');
+                // Optionally update the displayed stats
+                location.reload();
+            }
+        })
+        .catch(error => {
+            handleApiError(error);
+        });
+}
+</script>
+{% endblock %}

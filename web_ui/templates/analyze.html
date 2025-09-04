@@ -1,0 +1,304 @@
+{% extends "base.html" %}
+
+{% block title %}Analyze Patterns - Viral Content Analyzer{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+    <h1 class="h2"><i class="bi bi-search text-primary me-2"></i>Analyze Viral Patterns</h1>
+</div>
+
+<div class="row">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-body">
+                <h5 class="card-title"><i class="bi bi-graph-up text-primary me-2"></i>Cross-Creator Analysis</h5>
+                <p class="text-muted">
+                    Analyze viral patterns across all creators in your database to discover universal viral principles.
+                </p>
+                
+                <div class="alert alert-custom mb-4">
+                    <h6 class="alert-heading"><i class="bi bi-database me-2"></i>Current Database</h6>
+                    <div class="row text-center">
+                        <div class="col-md-4">
+                            <div class="h4 mb-0">{{ creators|length }}</div>
+                            <small>Creators</small>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="h4 mb-0">{{ total_posts }}</div>
+                            <small>Total Posts</small>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="h4 mb-0">{{ viral_posts }}</div>
+                            <small>Viral Posts</small>
+                        </div>
+                    </div>
+                </div>
+                
+                <form id="analyzeForm" onsubmit="submitAnalysis(event)">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <label for="min_posts" class="form-label">Minimum Posts per Creator</label>
+                            <select class="form-select" id="min_posts" name="min_posts">
+                                <option value="3">3+ posts (include all)</option>
+                                <option value="5" selected>5+ posts (moderate filter)</option>
+                                <option value="10">10+ posts (strict filter)</option>
+                            </select>
+                            <div class="form-text">Only analyze creators with sufficient data</div>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Analysis Type</label>
+                            <div class="form-check">
+                                <input class="form-check-input" type="radio" name="analysis_type" id="full_analysis" value="full" checked>
+                                <label class="form-check-label" for="full_analysis">
+                                    Full Analysis (with AI insights)
+                                </label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="radio" name="analysis_type" id="quick_analysis" value="quick">
+                                <label class="form-check-label" for="quick_analysis">
+                                    Quick Analysis (statistical only)
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="mt-4">
+                        <button type="submit" class="btn btn-primary" id="analyzeBtn">
+                            <i class="bi bi-search me-2"></i>Run Analysis
+                        </button>
+                    </div>
+                </form>
+                
+                <!-- Progress Area -->
+                <div id="analyzeProgressArea" class="mt-4" style="display: none;">
+                    <div class="alert alert-info">
+                        <div class="d-flex align-items-center">
+                            <div class="spinner-border spinner-border-sm me-3" role="status">
+                                <span class="visually-hidden">Loading...</span>
+                            </div>
+                            <div>
+                                <strong>Analysis in progress...</strong><br>
+                                <small id="analyzeProgressMessage">Initializing pattern analysis...</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Results Area -->
+                <div id="analyzeResultsArea" class="mt-4" style="display: none;">
+                    <div class="alert alert-success">
+                        <h6 class="alert-heading"><i class="bi bi-check-circle me-2"></i>Analysis Complete!</h6>
+                        <p id="analysisResultMessage" class="mb-0"></p>
+                    </div>
+                    
+                    <div class="row">
+                        <!-- Engagement Patterns -->
+                        <div class="col-md-6">
+                            <div class="card">
+                                <div class="card-header">
+                                    <h6 class="mb-0"><i class="bi bi-graph-up me-2"></i>Engagement Patterns</h6>
+                                </div>
+                                <div class="card-body">
+                                    <div id="engagementStats"></div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Content Patterns -->
+                        <div class="col-md-6">
+                            <div class="card">
+                                <div class="card-header">
+                                    <h6 class="mb-0"><i class="bi bi-file-text me-2"></i>Content Patterns</h6>
+                                </div>
+                                <div class="card-body">
+                                    <div id="contentPatterns"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- AI Insights -->
+                    <div id="aiInsightsCard" class="card mt-3" style="display: none;">
+                        <div class="card-header">
+                            <h6 class="mb-0"><i class="bi bi-lightbulb me-2"></i>AI-Generated Insights</h6>
+                        </div>
+                        <div class="card-body">
+                            <div id="aiInsights" style="white-space: pre-wrap;"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-body">
+                <h5 class="card-title"><i class="bi bi-info-circle text-primary me-2"></i>What This Does</h5>
+                <ul class="list-unstyled">
+                    <li class="mb-3">
+                        <strong><i class="bi bi-search text-primary me-2"></i>Pattern Discovery</strong><br>
+                        <small class="text-muted">Identifies viral content patterns across all creators</small>
+                    </li>
+                    <li class="mb-3">
+                        <strong><i class="bi bi-graph-up text-success me-2"></i>Engagement Analysis</strong><br>
+                        <small class="text-muted">Finds correlations between content and engagement</small>
+                    </li>
+                    <li class="mb-3">
+                        <strong><i class="bi bi-brain text-warning me-2"></i>AI Insights</strong><br>
+                        <small class="text-muted">GPT-4 generates strategic recommendations</small>
+                    </li>
+                    <li class="mb-3">
+                        <strong><i class="bi bi-database text-info me-2"></i>Database Update</strong><br>
+                        <small class="text-muted">Discovered patterns stored for script generation</small>
+                    </li>
+                </ul>
+            </div>
+        </div>
+        
+        {% if creators %}
+        <div class="card mt-3">
+            <div class="card-body">
+                <h5 class="card-title"><i class="bi bi-people text-primary me-2"></i>Creators in Database</h5>
+                <div class="list-group list-group-flush">
+                    {% for creator in creators[:5] %}
+                    <div class="list-group-item px-0 d-flex justify-content-between align-items-center">
+                        <div>
+                            <strong>@{{ creator.username }}</strong><br>
+                            <small class="text-muted">{{ creator.niche or 'Unknown niche' }}</small>
+                        </div>
+                        <span class="badge bg-primary rounded-pill">{{ creator.collection_status }}</span>
+                    </div>
+                    {% endfor %}
+                    {% if creators|length > 5 %}
+                    <div class="list-group-item px-0 text-center">
+                        <small class="text-muted">... and {{ creators|length - 5 }} more</small>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function submitAnalysis(event) {
+    event.preventDefault();
+    
+    const form = event.target;
+    const formData = new FormData(form);
+    
+    const data = {
+        min_posts_per_creator: formData.get('min_posts'),
+        analysis_type: formData.get('analysis_type')
+    };
+    
+    // Show progress
+    document.getElementById('analyzeProgressArea').style.display = 'block';
+    document.getElementById('analyzeResultsArea').style.display = 'none';
+    document.getElementById('analyzeBtn').disabled = true;
+    
+    // Update progress messages
+    setTimeout(() => {
+        document.getElementById('analyzeProgressMessage').textContent = 'Analyzing engagement patterns...';
+    }, 2000);
+    
+    setTimeout(() => {
+        document.getElementById('analyzeProgressMessage').textContent = 'Extracting content patterns...';
+    }, 5000);
+    
+    if (data.analysis_type === 'full') {
+        setTimeout(() => {
+            document.getElementById('analyzeProgressMessage').textContent = 'Generating AI insights...';
+        }, 8000);
+    }
+    
+    // Submit to API
+    fetch('/api/analyze', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(data)
+    })
+    .then(response => response.json())
+    .then(data => {
+        document.getElementById('analyzeProgressArea').style.display = 'none';
+        document.getElementById('analyzeBtn').disabled = false;
+        
+        if (data.success) {
+            displayAnalysisResults(data.results);
+            showToast('Pattern analysis completed successfully!', 'success');
+        } else {
+            showToast(data.error || 'Analysis failed', 'danger');
+        }
+    })
+    .catch(error => {
+        document.getElementById('analyzeProgressArea').style.display = 'none';
+        document.getElementById('analyzeBtn').disabled = false;
+        handleApiError(error);
+    });
+}
+
+function displayAnalysisResults(results) {
+    // Show results area
+    document.getElementById('analyzeResultsArea').style.display = 'block';
+    
+    // Update summary message
+    const summary = results.summary || {};
+    document.getElementById('analysisResultMessage').textContent = 
+        `Analyzed ${summary.creators_analyzed || 0} creators and discovered viral patterns.`;
+    
+    // Display engagement patterns
+    const engagementPatterns = results.engagement_patterns || {};
+    const engagementStats = engagementPatterns.overall_stats || {};
+    
+    document.getElementById('engagementStats').innerHTML = `
+        <div class="mb-2">
+            <strong>Average Engagement:</strong> 
+            <span class="badge bg-primary">${(engagementStats.average_engagement * 100 || 0).toFixed(1)}%</span>
+        </div>
+        <div class="mb-2">
+            <strong>Total Posts:</strong> 
+            <span class="badge bg-info">${engagementStats.total_posts || 0}</span>
+        </div>
+        <div class="mb-2">
+            <strong>Viral Rate:</strong> 
+            <span class="badge bg-success">${((engagementPatterns.engagement_distribution?.viral_rate || 0) * 100).toFixed(1)}%</span>
+        </div>
+    `;
+    
+    // Display content patterns
+    const contentPatterns = results.content_patterns || {};
+    const captionInsights = contentPatterns.caption_insights || {};
+    const topPatterns = captionInsights.most_effective_patterns || [];
+    
+    let patternsHtml = '';
+    topPatterns.slice(0, 3).forEach(([pattern, percentage]) => {
+        patternsHtml += `
+            <div class="mb-2">
+                <strong>${pattern.replace('_', ' ').toUpperCase()}:</strong>
+                <span class="badge bg-secondary">${percentage.toFixed(1)}%</span>
+            </div>
+        `;
+    });
+    
+    document.getElementById('contentPatterns').innerHTML = patternsHtml || '<p class="text-muted">No patterns identified</p>';
+    
+    // Display AI insights if available
+    const viralInsights = results.viral_insights || {};
+    const aiInsights = viralInsights.ai_insights;
+    
+    if (aiInsights && aiInsights !== 'AI analysis unavailable') {
+        document.getElementById('aiInsightsCard').style.display = 'block';
+        document.getElementById('aiInsights').textContent = aiInsights;
+    }
+    
+    // Scroll to results
+    document.getElementById('analyzeResultsArea').scrollIntoView({ behavior: 'smooth' });
+}
+</script>
+{% endblock %}

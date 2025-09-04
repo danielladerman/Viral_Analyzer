@@ -1,0 +1,372 @@
+{% extends "base.html" %}
+
+{% block title %}All Posts - Viral Content Analyzer{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+    <h1 class="h2"><i class="bi bi-list-ul text-primary me-2"></i>All Posts</h1>
+    <div class="btn-toolbar mb-2 mb-md-0">
+        <div class="btn-group me-2">
+            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="exportPosts()">
+                <i class="bi bi-download"></i> Export
+            </button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="refreshPosts()">
+                <i class="bi bi-arrow-clockwise"></i> Refresh
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Filters Section -->
+<div class="card mb-4">
+    <div class="card-body">
+        <h5 class="card-title"><i class="bi bi-funnel text-primary me-2"></i>Filters & Sorting</h5>
+        <form id="filterForm" method="GET" action="/posts">
+            <div class="row">
+                <div class="col-md-3">
+                    <label for="creator" class="form-label">Creator</label>
+                    <select class="form-select" name="creator" id="creator" onchange="applyFilters()">
+                        <option value="">All Creators</option>
+                        {% for creator_name in creators %}
+                        <option value="{{ creator_name }}" {% if creator_name == current_creator %}selected{% endif %}>
+                            @{{ creator_name }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                
+                <div class="col-md-3">
+                    <label for="niche" class="form-label">Niche</label>
+                    <select class="form-select" name="niche" id="niche" onchange="applyFilters()">
+                        <option value="">All Niches</option>
+                        {% for niche_name in niches %}
+                        <option value="{{ niche_name }}" {% if niche_name == current_niche %}selected{% endif %}>
+                            {{ niche_name.title() }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                
+                <div class="col-md-3">
+                    <label for="sort" class="form-label">Sort By</label>
+                    <select class="form-select" name="sort" id="sort" onchange="applyFilters()">
+                        <option value="scraped_at" {% if current_sort == 'scraped_at' %}selected{% endif %}>Scraped Date</option>
+                        <option value="engagement_rate" {% if current_sort == 'engagement_rate' %}selected{% endif %}>Engagement Rate</option>
+                        <option value="likes" {% if current_sort == 'likes' %}selected{% endif %}>Likes</option>
+                        <option value="comments" {% if current_sort == 'comments' %}selected{% endif %}>Comments</option>
+                        <option value="views" {% if current_sort == 'views' %}selected{% endif %}>Views</option>
+                        <option value="creator" {% if current_sort == 'creator' %}selected{% endif %}>Creator Name</option>
+                    </select>
+                </div>
+                
+                <div class="col-md-3">
+                    <label for="order" class="form-label">Order</label>
+                    <select class="form-select" name="order" id="order" onchange="applyFilters()">
+                        <option value="desc" {% if current_order == 'desc' %}selected{% endif %}>Highest First</option>
+                        <option value="asc" {% if current_order == 'asc' %}selected{% endif %}>Lowest First</option>
+                    </select>
+                </div>
+            </div>
+            
+            <div class="row mt-3">
+                <div class="col-md-6">
+                    <div class="alert alert-custom mb-0">
+                        <strong>Showing {{ posts|length }} of {{ total_posts }}</strong> posts
+                        {% if current_creator or current_niche %}
+                        <br><small>Filtered by: 
+                            {% if current_creator %}@{{ current_creator }}{% endif %}
+                            {% if current_creator and current_niche %}, {% endif %}
+                            {% if current_niche %}{{ current_niche }}{% endif %}
+                        </small>
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="col-md-6 text-end">
+                    {% if current_creator or current_niche %}
+                    <button type="button" class="btn btn-outline-secondary btn-sm" onclick="clearFilters()">
+                        <i class="bi bi-x-circle me-1"></i>Clear Filters
+                    </button>
+                    {% endif %}
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Posts Table -->
+{% if posts %}
+<div class="card">
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead class="table-light">
+                    <tr>
+                        <th>Creator</th>
+                        <th>Content</th>
+                        <th>Type</th>
+                        <th>Engagement</th>
+                        <th>Metrics</th>
+                        <th>Links</th>
+                        <th>Date</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for post in posts %}
+                    <tr>
+                        <!-- Creator -->
+                        <td>
+                            <div class="d-flex align-items-center">
+                                <div>
+                                    <strong>@{{ post.creator.username }}</strong><br>
+                                    <small class="badge bg-secondary">{{ post.creator.niche or 'Unknown' }}</small>
+                                </div>
+                            </div>
+                        </td>
+                        
+                        <!-- Content Preview -->
+                        <td style="max-width: 300px;">
+                            <div class="content-preview">
+                                <p class="mb-1" style="font-size: 0.9em; line-height: 1.3;">
+                                    {{ (post.caption or 'No caption')[:120] }}{% if (post.caption or '')|length > 120 %}...{% endif %}
+                                </p>
+                                {% if post.hashtags %}
+                                <small class="text-muted">
+                                    {{ post.hashtags[:50] }}{% if post.hashtags|length > 50 %}...{% endif %}
+                                </small>
+                                {% endif %}
+                            </div>
+                        </td>
+                        
+                        <!-- Post Type -->
+                        <td>
+                            {% set type_class = 'danger' if post.post_type == 'Video' else 'info' if post.post_type == 'Sidecar' else 'secondary' %}
+                            <span class="badge bg-{{ type_class }}">{{ post.post_type }}</span>
+                            {% if post.is_viral %}
+                            <br><span class="badge bg-warning mt-1">🔥 VIRAL</span>
+                            {% endif %}
+                        </td>
+                        
+                        <!-- Engagement Rate -->
+                        <td>
+                            {% set engagement_color = 'danger' if post.engagement_rate > 0.15 else 'warning' if post.engagement_rate > 0.05 else 'secondary' %}
+                            <div class="text-center">
+                                <span class="badge bg-{{ engagement_color }} fs-6">{{ "%.1f"|format(post.engagement_rate * 100) }}%</span>
+                                <br><small class="text-muted">{{ "%.3f"|format(post.viral_score or 0) }} viral score</small>
+                            </div>
+                        </td>
+                        
+                        <!-- Metrics -->
+                        <td>
+                            <small class="d-block">❤️ {{ "{:,}".format(post.likes) }} likes</small>
+                            <small class="d-block">💬 {{ "{:,}".format(post.comments) }} comments</small>
+                            {% if post.views > 0 %}
+                            <small class="d-block">👁️ {{ "{:,}".format(post.views) }} views</small>
+                            {% endif %}
+                        </td>
+                        
+                        <!-- Links -->
+                        <td>
+                            <div class="btn-group-vertical" role="group">
+                                {% if post.url %}
+                                <a href="{{ post.url }}" target="_blank" class="btn btn-outline-primary btn-sm mb-1" title="Instagram Post">
+                                    <i class="bi bi-instagram"></i> Post
+                                </a>
+                                {% endif %}
+                                {% if post.video_url %}
+                                <a href="{{ post.video_url }}" target="_blank" class="btn btn-outline-danger btn-sm" title="Direct Video">
+                                    <i class="bi bi-play-circle"></i> Video
+                                </a>
+                                {% endif %}
+                            </div>
+                        </td>
+                        
+                        <!-- Date -->
+                        <td>
+                            {% if post.timestamp %}
+                            <small class="d-block"><strong>Posted:</strong><br>{{ post.timestamp.strftime('%m/%d/%y') }}</small>
+                            {% endif %}
+                            {% if post.scraped_at %}
+                            <small class="d-block text-muted"><strong>Scraped:</strong><br>{{ post.scraped_at.strftime('%m/%d %H:%M') }}</small>
+                            {% endif %}
+                        </td>
+                        
+                        <!-- Actions -->
+                        <td>
+                            <div class="dropdown">
+                                <button class="btn btn-outline-secondary btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown">
+                                    <i class="bi bi-three-dots"></i>
+                                </button>
+                                <ul class="dropdown-menu">
+                                    <li><button class="dropdown-item" onclick="showFullCaption('{{ post.post_id }}', `{{ (post.caption or '').replace('`', '\\`').replace('\\', '\\\\') }}`)">
+                                        <i class="bi bi-eye me-2"></i>View Full Caption
+                                    </button></li>
+                                    <li><button class="dropdown-item" onclick="analyzePost('{{ post.post_id }}')">
+                                        <i class="bi bi-graph-up me-2"></i>Analyze Post
+                                    </button></li>
+                                    <li><hr class="dropdown-divider"></li>
+                                    <li><button class="dropdown-item" onclick="copyPostData('{{ post.post_id }}')">
+                                        <i class="bi bi-clipboard me-2"></i>Copy Data
+                                    </button></li>
+                                </ul>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Pagination -->
+{% if total_pages > 1 %}
+<nav aria-label="Posts pagination" class="mt-4">
+    <ul class="pagination justify-content-center">
+        {% if has_prev %}
+        <li class="page-item">
+            <a class="page-link" href="?{{ request.query_string.decode() }}&page={{ current_page - 1 }}">&laquo; Previous</a>
+        </li>
+        {% endif %}
+        
+        {% for page_num in range(1, total_pages + 1) %}
+            {% if page_num <= 3 or page_num > total_pages - 3 or (page_num >= current_page - 1 and page_num <= current_page + 1) %}
+            <li class="page-item {% if page_num == current_page %}active{% endif %}">
+                <a class="page-link" href="?{{ request.query_string.decode().replace('page=' ~ current_page, 'page=' ~ page_num) if 'page=' in request.query_string.decode() else request.query_string.decode() ~ ('&' if request.query_string else '') ~ 'page=' ~ page_num }}">{{ page_num }}</a>
+            </li>
+            {% elif page_num == 4 and current_page > 5 %}
+            <li class="page-item disabled"><span class="page-link">...</span></li>
+            {% elif page_num == total_pages - 3 and current_page < total_pages - 4 %}
+            <li class="page-item disabled"><span class="page-link">...</span></li>
+            {% endif %}
+        {% endfor %}
+        
+        {% if has_next %}
+        <li class="page-item">
+            <a class="page-link" href="?{{ request.query_string.decode() }}&page={{ current_page + 1 }}">Next &raquo;</a>
+        </li>
+        {% endif %}
+    </ul>
+</nav>
+{% endif %}
+
+{% else %}
+<!-- No Posts Found -->
+<div class="card">
+    <div class="card-body text-center py-5">
+        <i class="bi bi-inbox text-muted" style="font-size: 4rem;"></i>
+        <h4 class="text-muted mt-3">No posts found</h4>
+        <p class="text-muted">{% if current_creator or current_niche %}Try adjusting your filters or{% endif %} add some creators to get started.</p>
+        <a href="{{ url_for('scrape_page') }}" class="btn btn-primary">
+            <i class="bi bi-plus-circle me-2"></i>Add Creator Data
+        </a>
+    </div>
+</div>
+{% endif %}
+
+<!-- Full Caption Modal -->
+<div class="modal fade" id="captionModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Full Caption</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div id="fullCaptionContent" style="white-space: pre-wrap;"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" onclick="copyCaption()">
+                    <i class="bi bi-clipboard me-2"></i>Copy
+                </button>
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let currentCaption = '';
+
+function applyFilters() {
+    document.getElementById('filterForm').submit();
+}
+
+function clearFilters() {
+    // Clear all filter inputs and submit
+    document.getElementById('creator').value = '';
+    document.getElementById('niche').value = '';
+    document.getElementById('filterForm').submit();
+}
+
+function refreshPosts() {
+    showToast('Refreshing posts...', 'info');
+    location.reload();
+}
+
+function exportPosts() {
+    // Simple CSV export of visible posts
+    const table = document.querySelector('table');
+    if (!table) {
+        showToast('No posts to export', 'warning');
+        return;
+    }
+    
+    let csv = 'Creator,Caption,Type,Engagement Rate,Likes,Comments,Views,Instagram URL,Video URL\n';
+    
+    const rows = table.querySelectorAll('tbody tr');
+    rows.forEach(row => {
+        const cells = row.querySelectorAll('td');
+        const creator = cells[0].querySelector('strong').textContent.replace('@', '');
+        const caption = cells[1].textContent.trim().replace(/"/g, '""');
+        const type = cells[2].querySelector('.badge').textContent;
+        const engagement = cells[3].querySelector('.badge').textContent.replace('%', '');
+        const likes = cells[4].textContent.match(/(\d+(?:,\d+)*) likes/)?.[1] || '0';
+        const comments = cells[4].textContent.match(/(\d+(?:,\d+)*) comments/)?.[1] || '0';
+        const views = cells[4].textContent.match(/(\d+(?:,\d+)*) views/)?.[1] || '0';
+        
+        const instagramLink = cells[5].querySelector('a[title*="Instagram"]')?.href || '';
+        const videoLink = cells[5].querySelector('a[title*="Video"]')?.href || '';
+        
+        csv += `"${creator}","${caption}","${type}","${engagement}","${likes}","${comments}","${views}","${instagramLink}","${videoLink}"\n`;
+    });
+    
+    // Download CSV
+    const blob = new Blob([csv], { type: 'text/csv' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `viral_posts_${new Date().toISOString().split('T')[0]}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    
+    showToast('Posts exported successfully!', 'success');
+}
+
+function showFullCaption(postId, caption) {
+    currentCaption = caption;
+    document.getElementById('fullCaptionContent').textContent = caption || 'No caption available';
+    new bootstrap.Modal(document.getElementById('captionModal')).show();
+}
+
+function copyCaption() {
+    navigator.clipboard.writeText(currentCaption).then(() => {
+        showToast('Caption copied to clipboard!', 'success');
+    }).catch(() => {
+        showToast('Failed to copy caption', 'danger');
+    });
+}
+
+function analyzePost(postId) {
+    showToast('Individual post analysis coming soon!', 'info');
+    // TODO: Implement individual post analysis
+}
+
+function copyPostData(postId) {
+    showToast('Post data copy coming soon!', 'info');
+    // TODO: Implement post data copying
+}
+</script>
+{% endblock %}
