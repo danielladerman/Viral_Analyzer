@@ -24,6 +24,18 @@ class Creator(Base):
     following_count = Column(Integer)
     posts_count = Column(Integer)
     niche = Column(String(100))  # e.g., 'AI tools', 'productivity', 'tech'
+    
+    # Multi-Specialist Framework Categories
+    category = Column(String(50))  # ai_builder, storyteller, marketer, educator, personal
+    specialization = Column(String(100))  # More specific: trend_analysis, narrative_hooks, growth_hacking, etc.
+    expertise_level = Column(String(20), default='unknown')  # expert, intermediate, emerging
+    
+    # Content Analysis Metadata
+    primary_content_types = Column(JSON)  # ['video', 'carousel', 'image']
+    posting_frequency = Column(String(50))  # daily, weekly, irregular
+    average_engagement_rate = Column(Float, default=0.0)
+    viral_hit_rate = Column(Float, default=0.0)  # % of posts that go viral
+    
     is_active = Column(Boolean, default=True)
     last_scraped = Column(DateTime)
     collection_status = Column(String(50), default='pending')  # pending, active, paused, completed
@@ -52,7 +64,25 @@ class Post(Base):
     # Content
     caption = Column(Text)
     hashtags = Column(Text)  # Comma-separated hashtags
-    transcript = Column(Text)  # For video content
+    transcript = Column(Text)  # For video content (manual or Whisper generated)
+    
+    # Multi-Specialist Framework Classification
+    content_intent = Column(String(50))  # educational, story, trend_alert, growth_tip, product_launch, personal_brand
+    story_structure = Column(String(50))  # hook_problem_solution, before_after, tutorial, case_study, personal_story
+    psychological_triggers_detected = Column(JSON)  # ['fomo', 'curiosity_gap', 'social_proof', 'authority', 'scarcity']
+    
+    # Transcription & Analysis
+    transcription_status = Column(String(20), default='pending')  # pending, processing, completed, failed, not_needed
+    transcription_confidence = Column(Float)  # Whisper confidence score
+    transcribed_at = Column(DateTime)  # When transcription was completed
+    key_phrases = Column(JSON)  # Important phrases extracted from transcript
+    speaking_pace = Column(String(20))  # slow, normal, fast (from transcript analysis)
+    
+    # Performance Ranking
+    performance_rank_category = Column(Integer)  # Rank within creator's category (1 = best)
+    performance_rank_creator = Column(Integer)  # Rank within creator's own posts (1 = best)
+    trend_momentum = Column(Float, default=0.0)  # How fast it's gaining engagement
+    viral_potential_score = Column(Float, default=0.0)  # AI-calculated viral prediction
     
     # Engagement metrics
     likes = Column(Integer, default=0)
@@ -229,6 +259,84 @@ class ScriptGeneration(Base):
     
     def __repr__(self):
         return f"<ScriptGeneration(prompt='{self.user_prompt[:50]}...', confidence={self.confidence_score})>"
+
+class TranscriptionJob(Base):
+    """Track Whisper transcription jobs for video posts"""
+    __tablename__ = 'transcription_jobs'
+    
+    id = Column(Integer, primary_key=True)
+    post_id = Column(Integer, ForeignKey('posts.id'), nullable=False)
+    
+    # Job details
+    status = Column(String(20), default='queued')  # queued, processing, completed, failed
+    priority = Column(Integer, default=5)  # 1-10, higher = more important (top posts get priority)
+    
+    # Whisper API details
+    audio_url = Column(String(1000))  # Video URL or extracted audio URL
+    model_used = Column(String(50), default='whisper-1')  # Whisper model version
+    language = Column(String(10), default='en')  # Detected/specified language
+    
+    # Results
+    raw_transcript = Column(Text)  # Raw Whisper output
+    cleaned_transcript = Column(Text)  # Processed/cleaned version
+    confidence_score = Column(Float)  # Overall confidence
+    processing_time_seconds = Column(Float)
+    
+    # Analysis
+    word_count = Column(Integer)
+    speaking_rate_wpm = Column(Float)  # Words per minute
+    pause_analysis = Column(JSON)  # Timing of pauses for pacing analysis
+    
+    # Metadata
+    created_at = Column(DateTime, default=func.now())
+    started_at = Column(DateTime)
+    completed_at = Column(DateTime)
+    error_message = Column(Text)
+    
+    # Relationships
+    post = relationship("Post", foreign_keys=[post_id])
+    
+    def __repr__(self):
+        return f"<TranscriptionJob(post_id={self.post_id}, status='{self.status}')>"
+
+class ContentAnalysis(Base):
+    """AI-powered content analysis for posts"""
+    __tablename__ = 'content_analyses'
+    
+    id = Column(Integer, primary_key=True)
+    post_id = Column(Integer, ForeignKey('posts.id'), nullable=False)
+    
+    # Analysis type and model
+    analysis_type = Column(String(50))  # storytelling, marketing, educational, trend_analysis
+    model_used = Column(String(50), default='gpt-4')
+    analyst_category = Column(String(50))  # ai_builder, storyteller, marketer, educator
+    
+    # Detected patterns
+    hook_analysis = Column(JSON)  # {'type': 'curiosity_gap', 'effectiveness': 0.9, 'text': '...'}
+    story_elements = Column(JSON)  # narrative structure breakdown
+    persuasion_techniques = Column(JSON)  # marketing/influence tactics used
+    educational_methods = Column(JSON)  # teaching techniques identified
+    
+    # Insights
+    key_insights = Column(Text)  # GPT-4 generated insights
+    success_factors = Column(JSON)  # Why this post performed well
+    replication_tips = Column(JSON)  # How to replicate this success
+    
+    # Scoring
+    storytelling_score = Column(Float, default=0.0)  # 0-1 how good is the storytelling
+    educational_value = Column(Float, default=0.0)   # 0-1 how educational
+    marketing_effectiveness = Column(Float, default=0.0)  # 0-1 marketing quality
+    trend_relevance = Column(Float, default=0.0)     # 0-1 how relevant to current trends
+    
+    # Metadata
+    confidence_level = Column(String(20), default='medium')  # high, medium, low
+    created_at = Column(DateTime, default=func.now())
+    
+    # Relationships
+    post = relationship("Post", foreign_keys=[post_id])
+    
+    def __repr__(self):
+        return f"<ContentAnalysis(post_id={self.post_id}, type='{self.analysis_type}')>"
 
 # Database connection and session management
 class DatabaseManager:

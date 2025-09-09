@@ -1,0 +1,522 @@
+{% extends "base.html" %}
+
+{% block title %}Transcriptions - Viral Content Analyzer{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+    <h1 class="h2"><i class="bi bi-mic text-primary me-2"></i>Smart Transcription Manager</h1>
+    <div class="btn-toolbar mb-2 mb-md-0">
+        <div class="btn-group me-2">
+            <button type="button" class="btn btn-primary" onclick="showTranscriptionCandidates()">
+                <i class="bi bi-magic"></i> Smart Select
+            </button>
+            <button type="button" class="btn btn-outline-secondary" onclick="location.reload()">
+                <i class="bi bi-arrow-clockwise"></i> Refresh
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Transcription Stats -->
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="card stats-card">
+            <div class="card-body text-center">
+                <div class="h3 mb-0">{{ transcriptions|selectattr('status', 'equalto', 'completed')|list|length }}</div>
+                <div class="small opacity-75">Completed</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card">
+            <div class="card-body text-center">
+                <div class="h3 mb-0">{{ transcriptions|selectattr('status', 'equalto', 'queued')|list|length }}</div>
+                <div class="small text-muted">Queued</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card">
+            <div class="card-body text-center">
+                <div class="h3 mb-0">{{ transcriptions|selectattr('status', 'equalto', 'processing')|list|length }}</div>
+                <div class="small text-muted">Processing</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card">
+            <div class="card-body text-center">
+                <div class="h3 mb-0">{{ transcriptions|selectattr('status', 'equalto', 'failed')|list|length }}</div>
+                <div class="small text-muted">Failed</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Smart Transcription Candidates Section -->
+<div class="card mb-4" id="candidatesSection" style="display: none;">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h5 class="mb-0"><i class="bi bi-magic me-2"></i>Priority-Scored Transcription Candidates</h5>
+        <div>
+            <small class="text-muted me-3">Budget: <span id="monthlyBudget">$50.00</span></small>
+            <button class="btn btn-sm btn-success" onclick="transcribeSelected()">
+                <i class="bi bi-play-circle"></i> Transcribe Selected
+            </button>
+        </div>
+    </div>
+    <div class="card-body" id="candidatesContent">
+        <div class="text-center">
+            <div class="spinner-border" role="status">
+                <span class="visually-hidden">Loading...</span>
+            </div>
+            <p class="mt-2">Loading smart recommendations...</p>
+        </div>
+    </div>
+</div>
+
+<!-- Transcription Jobs -->
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h5 class="mb-0"><i class="bi bi-list-ul me-2"></i>Transcription Jobs</h5>
+        <div>
+            <select class="form-select form-select-sm" id="statusFilter" onchange="filterTranscriptions()">
+                <option value="">All Status</option>
+                <option value="completed">Completed</option>
+                <option value="queued">Queued</option>
+                <option value="processing">Processing</option>
+                <option value="failed">Failed</option>
+            </select>
+        </div>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Creator</th>
+                        <th>Post</th>
+                        <th>Status</th>
+                        <th>Priority</th>
+                        <th>Performance</th>
+                        <th>Transcription</th>
+                        <th>Analysis</th>
+                        <th>Created</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for t in transcriptions %}
+                    <tr class="transcription-row" data-status="{{ t.status }}">
+                        <td>
+                            <strong>@{{ t.creator_username }}</strong>
+                        </td>
+                        <td>
+                            <div>
+                                <small class="text-muted">Post ID: {{ t.post_id[:10] }}...</small>
+                                {% if t.video_url %}
+                                    <br><a href="{{ t.video_url }}" target="_blank" class="small">
+                                        <i class="bi bi-play-circle"></i> Video
+                                    </a>
+                                {% endif %}
+                            </div>
+                        </td>
+                        <td>
+                            <span class="badge bg-{% if t.status == 'completed' %}success{% elif t.status == 'processing' %}warning{% elif t.status == 'queued' %}info{% elif t.status == 'failed' %}danger{% else %}secondary{% endif %}">
+                                {{ t.status.title() }}
+                            </span>
+                        </td>
+                        <td>
+                            <div class="d-flex align-items-center">
+                                {% for i in range(t.priority or 1) %}
+                                    <i class="bi bi-star-fill text-warning small"></i>
+                                {% endfor %}
+                                <span class="ms-1 small">{{ t.priority or 1 }}/10</span>
+                            </div>
+                        </td>
+                        <td>
+                            <div class="small">
+                                <div>{{ "{:,}".format(t.post_views) }} views</div>
+                                <div class="text-success">{{ "%.1f"|format((t.post_engagement or 0) * 100) }}% eng</div>
+                            </div>
+                        </td>
+                        <td>
+                            {% if t.status == 'completed' and t.cleaned_transcript %}
+                                <div class="small">
+                                    <div class="text-success">
+                                        <i class="bi bi-check-circle"></i>
+                                        {% if t.confidence_score %}{{ "%.1f"|format(t.confidence_score * 100) }}% confidence{% endif %}
+                                    </div>
+                                    {% if t.word_count %}
+                                        <div class="text-muted">{{ t.word_count }} words</div>
+                                    {% endif %}
+                                    {% if t.speaking_rate_wpm %}
+                                        <div class="text-muted">{{ "%.0f"|format(t.speaking_rate_wpm) }} wpm</div>
+                                    {% endif %}
+                                </div>
+                                <button class="btn btn-sm btn-outline-primary mt-1" onclick="viewTranscript({{ t.job_id }})">
+                                    <i class="bi bi-eye"></i> View
+                                </button>
+                            {% elif t.status == 'processing' %}
+                                <div class="small text-warning">
+                                    <i class="bi bi-hourglass-split"></i> Processing...
+                                </div>
+                            {% elif t.status == 'failed' %}
+                                <div class="small text-danger">
+                                    <i class="bi bi-exclamation-triangle"></i> Failed
+                                </div>
+                            {% else %}
+                                <div class="small text-muted">
+                                    <i class="bi bi-clock"></i> Queued
+                                </div>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if t.status == 'completed' and t.cleaned_transcript %}
+                                <button class="btn btn-sm btn-outline-success" onclick="analyzeTranscript({{ t.job_id }})">
+                                    <i class="bi bi-graph-up"></i> Analyze
+                                </button>
+                            {% else %}
+                                <span class="text-muted small">Pending</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <small class="text-muted">
+                                {{ t.created_at.strftime('%Y-%m-%d %H:%M') if t.created_at.strftime else t.created_at[:16] }}
+                            </small>
+                        </td>
+                        <td>
+                            <div class="btn-group btn-group-sm">
+                                {% if t.status == 'queued' %}
+                                    <button class="btn btn-outline-warning btn-sm" onclick="prioritizeJob({{ t.job_id }})">
+                                        <i class="bi bi-arrow-up"></i>
+                                    </button>
+                                {% endif %}
+                                <button class="btn btn-outline-danger btn-sm" onclick="deleteJob({{ t.job_id }})">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% if not transcriptions %}
+        <div class="text-center py-5">
+            <i class="bi bi-mic-mute display-4 text-muted"></i>
+            <h5 class="mt-3 text-muted">No transcription jobs found</h5>
+            <p class="text-muted">Transcription jobs will appear here when top-performing video posts are queued for analysis.</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Transcript Viewer Modal -->
+<div class="modal fade" id="transcriptModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Transcript Viewer</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div id="transcriptContent">
+                    <div class="text-center">
+                        <div class="spinner-border" role="status">
+                            <span class="visually-hidden">Loading...</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-primary" onclick="copyTranscript()">
+                    <i class="bi bi-clipboard"></i> Copy
+                </button>
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+let currentTranscript = '';
+let selectedCandidates = [];
+
+function showTranscriptionCandidates() {
+    const section = document.getElementById('candidatesSection');
+    section.style.display = 'block';
+    
+    // Fetch smart recommendations
+    fetch('/api/transcription/candidates')
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                displayCandidates(data.data);
+            } else {
+                document.getElementById('candidatesContent').innerHTML = 
+                    '<div class="alert alert-danger">Error loading candidates: ' + data.error + '</div>';
+            }
+        })
+        .catch(error => {
+            document.getElementById('candidatesContent').innerHTML = 
+                '<div class="alert alert-danger">Error: ' + error + '</div>';
+        });
+}
+
+function displayCandidates(data) {
+    const content = document.getElementById('candidatesContent');
+    const candidates = data.candidates.all;
+    const monthlyStats = data.monthly_stats;
+    
+    // Update budget display
+    document.getElementById('monthlyBudget').textContent = 
+        `$${monthlyStats.budget_remaining} remaining`;
+    
+    if (candidates.length === 0) {
+        content.innerHTML = '<div class="alert alert-info">No high-priority candidates found. All eligible posts are already transcribed or below quality threshold.</div>';
+        return;
+    }
+    
+    let html = `
+        <div class="row mb-3">
+            <div class="col-md-4">
+                <div class="card border-success">
+                    <div class="card-body text-center">
+                        <h6 class="card-title text-success">High Priority (8.0+)</h6>
+                        <div class="h4">${data.candidates.high_priority.length}</div>
+                        <small class="text-muted">Posts worth immediate transcription</small>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card border-warning">
+                    <div class="card-body text-center">
+                        <h6 class="card-title text-warning">Medium Priority (6.0-7.9)</h6>
+                        <div class="h4">${data.candidates.medium_priority.length}</div>
+                        <small class="text-muted">Good candidates for transcription</small>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card border-info">
+                    <div class="card-body text-center">
+                        <h6 class="card-title text-info">Budget Used</h6>
+                        <div class="h4">${monthlyStats.budget_used_percent}%</div>
+                        <small class="text-muted">${monthlyStats.jobs_completed_this_month} jobs this month</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead class="table-light">
+                    <tr>
+                        <th><input type="checkbox" onchange="toggleAllCandidates(this)"></th>
+                        <th>Creator</th>
+                        <th>Performance</th>
+                        <th>Priority Score</th>
+                        <th>Score Breakdown</th>
+                        <th>ROI Score</th>
+                        <th>Cost</th>
+                    </tr>
+                </thead>
+                <tbody>`;
+    
+    candidates.forEach((candidate, index) => {
+        const components = candidate.component_scores;
+        html += `
+            <tr>
+                <td>
+                    <input type="checkbox" value="${candidate.post.id}" 
+                           onchange="toggleCandidate(this, ${JSON.stringify(candidate).replace(/"/g, '&quot;')})">
+                </td>
+                <td>
+                    <div>
+                        <strong>@${candidate.creator_username}</strong>
+                        <br><small class="text-muted">${candidate.creator_category}</small>
+                    </div>
+                </td>
+                <td>
+                    <div class="small">
+                        <div>${candidate.views.toLocaleString()} views</div>
+                        <div class="text-success">${(candidate.engagement_rate * 100).toFixed(1)}% engagement</div>
+                    </div>
+                </td>
+                <td>
+                    <div class="d-flex align-items-center">
+                        <div class="progress me-2" style="width: 60px; height: 20px;">
+                            <div class="progress-bar ${getPriorityColor(candidate.priority_score)}" 
+                                 style="width: ${(candidate.priority_score / 10) * 100}%"></div>
+                        </div>
+                        <strong>${candidate.priority_score}/10</strong>
+                    </div>
+                </td>
+                <td>
+                    <div class="small">
+                        <div>Performance: <span class="badge bg-light text-dark">${components.performance}</span></div>
+                        <div>Value: <span class="badge bg-light text-dark">${components.value}</span></div>
+                        <div>Strategic: <span class="badge bg-light text-dark">${components.strategic}</span></div>
+                        <div>Urgency: <span class="badge bg-light text-dark">${components.urgency}</span></div>
+                    </div>
+                </td>
+                <td><strong>${candidate.roi_score}</strong></td>
+                <td>$${candidate.estimated_cost.toFixed(3)}</td>
+            </tr>`;
+    });
+    
+    html += `</tbody></table></div>`;
+    
+    if (data.recommendations.focus_message) {
+        html += `<div class="alert alert-info mt-3">${data.recommendations.focus_message}</div>`;
+    }
+    
+    content.innerHTML = html;
+}
+
+function getPriorityColor(score) {
+    if (score >= 8.0) return 'bg-success';
+    if (score >= 6.0) return 'bg-warning'; 
+    return 'bg-secondary';
+}
+
+function toggleAllCandidates(checkbox) {
+    const checkboxes = document.querySelectorAll('input[type="checkbox"][value]');
+    checkboxes.forEach(cb => {
+        cb.checked = checkbox.checked;
+        if (checkbox.checked) {
+            // Add to selection if not already there
+            const candidateData = JSON.parse(cb.getAttribute('onchange').match(/toggleCandidate\(this, (.+)\)/)[1].replace(/&quot;/g, '"'));
+            if (!selectedCandidates.find(c => c.post.id === candidateData.post.id)) {
+                selectedCandidates.push(candidateData);
+            }
+        } else {
+            // Clear selection
+            selectedCandidates = [];
+        }
+    });
+}
+
+function toggleCandidate(checkbox, candidateData) {
+    if (checkbox.checked) {
+        selectedCandidates.push(candidateData);
+    } else {
+        selectedCandidates = selectedCandidates.filter(c => c.post.id !== candidateData.post.id);
+    }
+}
+
+function transcribeSelected() {
+    if (selectedCandidates.length === 0) {
+        showAlert('Please select at least one post to transcribe', 'warning');
+        return;
+    }
+    
+    const postIds = selectedCandidates.map(c => c.post.id);
+    const totalCost = selectedCandidates.reduce((sum, c) => sum + c.estimated_cost, 0);
+    
+    if (!confirm(`Transcribe ${selectedCandidates.length} posts for approximately $${totalCost.toFixed(3)}?`)) {
+        return;
+    }
+    
+    fetch('/api/transcription/create-jobs', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ post_ids: postIds })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            showAlert(`Successfully created ${data.jobs_created} transcription jobs!`, 'success');
+            selectedCandidates = [];
+            location.reload(); // Refresh to show new jobs
+        } else {
+            showAlert('Error creating transcription jobs: ' + data.error, 'danger');
+        }
+    })
+    .catch(error => {
+        showAlert('Error: ' + error, 'danger');
+    });
+}
+
+function filterTranscriptions() {
+    const filter = document.getElementById('statusFilter').value;
+    const rows = document.querySelectorAll('.transcription-row');
+    
+    rows.forEach(row => {
+        const status = row.getAttribute('data-status');
+        if (filter === '' || status === filter) {
+            row.style.display = '';
+        } else {
+            row.style.display = 'none';
+        }
+    });
+}
+
+function viewTranscript(jobId) {
+    // In a real implementation, this would fetch the transcript from the API
+    document.getElementById('transcriptContent').innerHTML = `
+        <div class="alert alert-info">
+            <i class="bi bi-info-circle me-2"></i>
+            This would display the full transcript for job ${jobId}. 
+            In the actual implementation, this would fetch the transcript content via API.
+        </div>
+        <div class="bg-light p-3 rounded">
+            <h6>Sample Transcript Content:</h6>
+            <p>Hey everyone, welcome back to my channel! Today we're going to talk about the latest AI automation tools that can revolutionize your workflow...</p>
+            <p><em>[This is a placeholder. Real transcripts would be fetched from the database.]</em></p>
+        </div>
+    `;
+    
+    const modal = new bootstrap.Modal(document.getElementById('transcriptModal'));
+    modal.show();
+}
+
+function analyzeTranscript(jobId) {
+    showAlert('Transcript analysis coming soon! This will use AI to analyze speech patterns, pacing, and content structure.', 'info');
+}
+
+function prioritizeJob(jobId) {
+    // In a real implementation, this would update the job priority
+    showAlert(`Job ${jobId} prioritized! (Feature coming soon)`, 'success');
+}
+
+function deleteJob(jobId) {
+    if (confirm('Are you sure you want to delete this transcription job?')) {
+        // In a real implementation, this would delete the job
+        showAlert(`Job ${jobId} deleted! (Feature coming soon)`, 'warning');
+    }
+}
+
+function copyTranscript() {
+    // In a real implementation, this would copy the transcript to clipboard
+    navigator.clipboard.writeText('Transcript copied to clipboard!').then(() => {
+        showAlert('Transcript copied to clipboard!', 'success');
+    }).catch(() => {
+        showAlert('Failed to copy transcript', 'danger');
+    });
+}
+
+function showAlert(message, type) {
+    const alertDiv = document.createElement('div');
+    alertDiv.className = `alert alert-${type} alert-dismissible fade show position-fixed`;
+    alertDiv.style.top = '20px';
+    alertDiv.style.right = '20px';
+    alertDiv.style.zIndex = '9999';
+    alertDiv.innerHTML = `
+        ${message}
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    `;
+    document.body.appendChild(alertDiv);
+    
+    setTimeout(() => {
+        if (alertDiv.parentNode) {
+            alertDiv.parentNode.removeChild(alertDiv);
+        }
+    }, 5000);
+}
+</script>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+{% endblock %}

@@ -14,7 +14,11 @@ sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from agents.db_scraper import DatabaseInstagramScraper
 from agents.db_analyzer import DatabasePatternAnalyzer  
 from agents.db_script_generator import DatabaseScriptGenerator
-from database import db_manager, Creator, Post, Pattern, ScriptGeneration
+from database import db_manager, Creator, Post, Pattern, ScriptGeneration, TranscriptionJob, ContentAnalysis
+from database.ranking_utils import initialize_creator_categories, update_all_rankings
+from agents.specialist_analyzers import run_all_specialist_analyses
+from agents.smart_recommendations import generate_weekly_recommendations
+from agents.content_generator import generate_ai_trend_content
 from sqlalchemy import desc
 
 app = Flask(__name__)
@@ -22,6 +26,7 @@ CORS(app)  # Enable CORS for API requests
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 # Initialize agents
 scraper = DatabaseInstagramScraper()
@@ -329,9 +334,261 @@ def api_delete_creator(creator_id):
     finally:
         session.close()
 
+# ============================================================================
+# NEW: Multi-Specialist Framework Routes
+# ============================================================================
+
+@app.route('/categories')
+def categories_page():
+    """Page for managing creator categories"""
+    session = db_manager.get_session()
+    try:
+        # Get creators grouped by category
+        creators = session.query(Creator).all()
+        
+        # Group creators by category
+        categories = {}
+        for creator in creators:
+            category = creator.category or 'uncategorized'
+            if category not in categories:
+                categories[category] = []
+            categories[category].append({
+                'id': creator.id,
+                'username': creator.username,
+                'posts_count': len(creator.posts),
+                'specialization': creator.specialization,
+                'expertise_level': creator.expertise_level,
+                'last_scraped': creator.last_scraped
+            })
+        
+        return render_template('categories.html', categories=categories)
+        
+    except Exception as e:
+        return render_template('error.html', error=str(e))
+    finally:
+        session.close()
+
+@app.route('/api/categories/initialize', methods=['POST'])
+def api_initialize_categories():
+    """Initialize creator categories using AI analysis"""
+    session = db_manager.get_session()
+    try:
+        initialize_creator_categories(session)
+        update_all_rankings(session)
+        
+        return jsonify({
+            'success': True,
+            'message': 'Creator categories initialized successfully'
+        })
+        
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+    finally:
+        session.close()
+
+@app.route('/transcriptions')
+def transcriptions_page():
+    """Page for viewing transcription jobs and results"""
+    session = db_manager.get_session()
+    try:
+        # Get transcription jobs with post info
+        jobs = (session.query(TranscriptionJob, Post, Creator)
+               .join(Post, TranscriptionJob.post_id == Post.id)
+               .join(Creator, Post.creator_id == Creator.id)
+               .order_by(desc(TranscriptionJob.created_at))
+               .limit(50)
+               .all())
+        
+        transcription_data = []
+        for job, post, creator in jobs:
+            transcription_data.append({
+                'job_id': job.id,
+                'status': job.status,
+                'priority': job.priority,
+                'creator_username': creator.username,
+                'post_id': post.post_id,
+                'post_views': post.views,
+                'post_engagement': post.engagement_rate,
+                'raw_transcript': job.raw_transcript,
+                'cleaned_transcript': job.cleaned_transcript,
+                'confidence_score': job.confidence_score,
+                'word_count': job.word_count,
+                'speaking_rate_wpm': job.speaking_rate_wpm,
+                'created_at': job.created_at,
+                'completed_at': job.completed_at,
+                'video_url': post.video_url
+            })
+        
+        return render_template('transcriptions.html', transcriptions=transcription_data)
+        
+    except Exception as e:
+        return render_template('error.html', error=str(e))
+    finally:
+        session.close()
+
+@app.route('/specialist-analysis')
+def specialist_analysis_page():
+    """Page for running and viewing specialist analysis results"""
+    return render_template('specialist_analysis.html')
+
+@app.route('/api/specialist-analysis/run', methods=['POST'])
+def api_run_specialist_analysis():
+    """Run comprehensive specialist analysis"""
+    session = db_manager.get_session()
+    try:
+        results = run_all_specialist_analyses(session)
+        
+        return jsonify({
+            'success': True,
+            'results': results,
+            'message': 'Specialist analysis completed successfully'
+        })
+        
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+    finally:
+        session.close()
+
+@app.route('/content-generation')
+def content_generation_page():
+    """Page for AI-powered content generation"""
+    return render_template('content_generation.html')
+
+@app.route('/api/content-generation/generate', methods=['POST'])
+def api_generate_content():
+    """Generate AI-powered content using multi-specialist framework"""
+    session = db_manager.get_session()
+    try:
+        data = request.get_json()
+        user_idea = data.get('user_idea', '')
+        
+        if not user_idea:
+            return jsonify({'error': 'User idea is required'}), 400
+        
+        # Generate content using AI trend analysis
+        result = generate_ai_trend_content(session, user_idea)
+        
+        if 'error' in result:
+            return jsonify({'error': result['error']}), 500
+        
+        return jsonify({
+            'success': True,
+            'result': result,
+            'message': 'Content generated successfully'
+        })
+        
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+    finally:
+        session.close()
+
+@app.route('/recommendations')
+def recommendations_page():
+    """Page for smart content recommendations"""
+    return render_template('recommendations.html')
+
+@app.route('/api/recommendations/weekly', methods=['POST'])
+def api_weekly_recommendations():
+    """Generate weekly content recommendations"""
+    session = db_manager.get_session()
+    try:
+        data = request.get_json()
+        user_goal = data.get('user_goal', 'Increase engagement')
+        
+        recommendations = generate_weekly_recommendations(session, user_goal)
+        
+        return jsonify({
+            'success': True,
+            'recommendations': recommendations,
+            'message': 'Weekly recommendations generated successfully'
+        })
+        
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+    finally:
+        session.close()
+
+# ============================================================================
+# Smart Transcription Manager v2.0 API Routes
+# ============================================================================
+
+@app.route('/api/transcription/candidates')
+def api_transcription_candidates():
+    """Get priority-scored transcription candidates using v2.0 algorithm"""
+    session = db_manager.get_session()
+    try:
+        from agents.smart_transcription_manager import suggest_transcriptions_for_ui
+        
+        # Get smart transcription suggestions with budget optimization
+        suggestions = suggest_transcriptions_for_ui(session, budget=50.0)
+        
+        return jsonify({
+            'success': True,
+            'data': suggestions,
+            'message': 'Smart transcription candidates loaded successfully'
+        })
+        
+    except Exception as e:
+        logger.error(f"Error getting transcription candidates: {str(e)}")
+        return jsonify({'error': str(e)}), 500
+    finally:
+        session.close()
+
+@app.route('/api/transcription/create-jobs', methods=['POST'])
+def api_create_transcription_jobs():
+    """Create transcription jobs for selected posts"""
+    session = db_manager.get_session()
+    try:
+        data = request.get_json()
+        post_ids = data.get('post_ids', [])
+        
+        if not post_ids:
+            return jsonify({'error': 'No post IDs provided'}), 400
+        
+        from agents.smart_transcription_manager import SmartTranscriptionManager
+        manager = SmartTranscriptionManager()
+        
+        # Create transcription jobs with priority scoring
+        result = manager.create_transcription_jobs(session, post_ids)
+        
+        return jsonify({
+            'success': True,
+            'jobs_created': result['jobs_created'],
+            'estimated_cost': result['estimated_cost'],
+            'job_details': result['job_details'],
+            'message': f'Successfully created {result["jobs_created"]} transcription jobs'
+        })
+        
+    except Exception as e:
+        logger.error(f"Error creating transcription jobs: {str(e)}")
+        return jsonify({'error': str(e)}), 500
+    finally:
+        session.close()
+
+@app.route('/api/transcription/post-analysis/<int:post_id>')
+def api_post_transcription_analysis(post_id):
+    """Get detailed transcription analysis for a specific post"""
+    session = db_manager.get_session()
+    try:
+        from agents.smart_transcription_manager import get_post_analysis
+        
+        analysis = get_post_analysis(session, post_id)
+        
+        return jsonify({
+            'success': True,
+            'analysis': analysis,
+            'message': 'Post analysis completed successfully'
+        })
+        
+    except Exception as e:
+        logger.error(f"Error analyzing post {post_id}: {str(e)}")
+        return jsonify({'error': str(e)}), 500
+    finally:
+        session.close()
+
 if __name__ == '__main__':
     # Ensure database is set up
     db_manager.create_all_tables()
     
     # Run Flask app
-    app.run(debug=True, host='0.0.0.0', port=5001)
+    app.run(debug=True, host='127.0.0.1', port=9000)

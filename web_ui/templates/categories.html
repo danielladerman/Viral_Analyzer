@@ -1,0 +1,245 @@
+{% extends "base.html" %}
+
+{% block title %}Creator Categories - Viral Content Analyzer{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+    <h1 class="h2"><i class="bi bi-tags text-primary me-2"></i>Creator Categories</h1>
+    <div class="btn-toolbar mb-2 mb-md-0">
+        <div class="btn-group me-2">
+            <button type="button" class="btn btn-primary" onclick="initializeCategories()">
+                <i class="bi bi-robot"></i> AI Categorize
+            </button>
+            <button type="button" class="btn btn-outline-secondary" onclick="location.reload()">
+                <i class="bi bi-arrow-clockwise"></i> Refresh
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Category Overview -->
+<div class="row mb-4">
+    {% for category, creators in categories.items() %}
+    <div class="col-md-6 col-lg-4 mb-3">
+        <div class="card h-100">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">
+                    <i class="bi bi-{% if category == 'ai_builder' %}robot{% elif category == 'storyteller' %}book{% elif category == 'marketer' %}graph-up{% elif category == 'educator' %}mortarboard{% else %}question{% endif %} me-2"></i>
+                    {{ category.replace('_', ' ').title() }}
+                </h5>
+                <span class="badge bg-primary">{{ creators|length }}</span>
+            </div>
+            <div class="card-body">
+                {% if creators %}
+                    {% for creator in creators %}
+                    <div class="d-flex justify-content-between align-items-center py-2 {% if not loop.last %}border-bottom{% endif %}">
+                        <div>
+                            <strong>@{{ creator.username }}</strong>
+                            <br>
+                            <small class="text-muted">
+                                {% if creator.specialization %}{{ creator.specialization }}{% endif %}
+                                {% if creator.expertise_level %} • {{ creator.expertise_level }}{% endif %}
+                            </small>
+                        </div>
+                        <div class="text-end">
+                            <div class="small text-muted">{{ creator.posts_count }} posts</div>
+                            {% if creator.last_scraped %}
+                            <div class="small text-success">✓ Scraped</div>
+                            {% endif %}
+                        </div>
+                    </div>
+                    {% endfor %}
+                {% else %}
+                    <p class="text-muted mb-0">No creators in this category</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<!-- Detailed Category Breakdown -->
+<div class="card">
+    <div class="card-header">
+        <h5 class="mb-0"><i class="bi bi-list-ul me-2"></i>Category Details</h5>
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>Creator</th>
+                        <th>Category</th>
+                        <th>Specialization</th>
+                        <th>Expertise Level</th>
+                        <th>Posts</th>
+                        <th>Last Scraped</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for category, creators in categories.items() %}
+                        {% for creator in creators %}
+                        <tr>
+                            <td>
+                                <strong>@{{ creator.username }}</strong>
+                            </td>
+                            <td>
+                                <span class="badge bg-{% if category == 'ai_builder' %}primary{% elif category == 'storyteller' %}info{% elif category == 'marketer' %}success{% elif category == 'educator' %}warning{% else %}secondary{% endif %}">
+                                    {{ category.replace('_', ' ').title() }}
+                                </span>
+                            </td>
+                            <td>
+                                {{ creator.specialization or '-' }}
+                            </td>
+                            <td>
+                                {% if creator.expertise_level %}
+                                    <span class="badge bg-{% if creator.expertise_level == 'expert' %}success{% elif creator.expertise_level == 'intermediate' %}warning{% else %}info{% endif %}">
+                                        {{ creator.expertise_level.title() }}
+                                    </span>
+                                {% else %}
+                                    <span class="text-muted">-</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <span class="badge bg-light text-dark">{{ creator.posts_count }}</span>
+                            </td>
+                            <td>
+                                {% if creator.last_scraped %}
+                                    <small class="text-success">
+                                        <i class="bi bi-check-circle"></i>
+                                        {{ creator.last_scraped.strftime('%Y-%m-%d %H:%M') if creator.last_scraped.strftime else creator.last_scraped[:16] }}
+                                    </small>
+                                {% else %}
+                                    <small class="text-muted">Never</small>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <div class="btn-group btn-group-sm">
+                                    <button class="btn btn-outline-primary btn-sm" onclick="viewCreatorDetails({{ creator.id }})">
+                                        <i class="bi bi-eye"></i>
+                                    </button>
+                                    <button class="btn btn-outline-info btn-sm" onclick="recategorizeCreator({{ creator.id }})">
+                                        <i class="bi bi-arrow-repeat"></i>
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Category Insights -->
+<div class="row mt-4">
+    <div class="col-md-12">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="bi bi-lightbulb me-2"></i>Category Insights</h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-4">
+                        <h6>Most Popular Category</h6>
+                        {% if categories %}
+                            {% set category_sizes = [] %}
+                            {% for cat_name, creators in categories.items() %}
+                                {% set _ = category_sizes.append((cat_name, creators|length)) %}
+                            {% endfor %}
+                            {% set largest_category = category_sizes|sort(attribute='1', reverse=true)|first if category_sizes else ('none', 0) %}
+                            <p class="mb-0">
+                                <strong>{{ largest_category[0].replace('_', ' ').title() }}</strong>
+                                <span class="text-muted">({{ largest_category[1] }} creators)</span>
+                            </p>
+                        {% else %}
+                            <p class="mb-0">
+                                <strong>None</strong>
+                                <span class="text-muted">(0 creators)</span>
+                            </p>
+                        {% endif %}
+                    </div>
+                    <div class="col-md-4">
+                        <h6>Total Categories</h6>
+                        <p class="mb-0"><strong>{{ categories.keys()|list|length }}</strong></p>
+                    </div>
+                    <div class="col-md-4">
+                        <h6>Uncategorized</h6>
+                        <p class="mb-0">
+                            <strong>{{ categories.get('uncategorized', [])|length }}</strong>
+                            {% if categories.get('uncategorized', [])|length > 0 %}
+                                <button class="btn btn-sm btn-outline-warning ms-2" onclick="initializeCategories()">
+                                    Fix Now
+                                </button>
+                            {% endif %}
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function initializeCategories() {
+    const btn = event.target;
+    const originalText = btn.innerHTML;
+    btn.innerHTML = '<i class="bi bi-hourglass-split"></i> Categorizing...';
+    btn.disabled = true;
+    
+    fetch('/api/categories/initialize', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        }
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            showAlert('Categories initialized successfully! Refreshing page...', 'success');
+            setTimeout(() => location.reload(), 2000);
+        } else {
+            showAlert('Error: ' + data.error, 'danger');
+            btn.innerHTML = originalText;
+            btn.disabled = false;
+        }
+    })
+    .catch(error => {
+        showAlert('Error: ' + error, 'danger');
+        btn.innerHTML = originalText;
+        btn.disabled = false;
+    });
+}
+
+function viewCreatorDetails(creatorId) {
+    // Redirect to posts page filtered by creator
+    window.location.href = `/posts?creator_id=${creatorId}`;
+}
+
+function recategorizeCreator(creatorId) {
+    // Future enhancement: Allow manual recategorization
+    showAlert('Manual recategorization coming soon!', 'info');
+}
+
+function showAlert(message, type) {
+    const alertDiv = document.createElement('div');
+    alertDiv.className = `alert alert-${type} alert-dismissible fade show position-fixed`;
+    alertDiv.style.top = '20px';
+    alertDiv.style.right = '20px';
+    alertDiv.style.zIndex = '9999';
+    alertDiv.innerHTML = `
+        ${message}
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    `;
+    document.body.appendChild(alertDiv);
+    
+    setTimeout(() => {
+        if (alertDiv.parentNode) {
+            alertDiv.parentNode.removeChild(alertDiv);
+        }
+    }, 5000);
+}
+</script>
+{% endblock %}
